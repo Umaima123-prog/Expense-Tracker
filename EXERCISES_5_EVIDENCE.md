@@ -49,3 +49,30 @@ Expense dates use the `YYYY-MM-DD` format. Monthly summary boundaries are calcul
 ## 6. Test result
 
 Record the actual terminal output from the successful run of `npm run test:smoke`.
+
+
+## 7. Failure Drill 1 — Database Unavailable
+
+- Stopped only the disposable `db_test` container.
+- Verified API liveness remained HTTP 200.
+- Verified readiness returned HTTP 503 while the database/schema was unavailable.
+- Tested a database-backed registration request during the outage.
+- Restarted the database and reapplied migrations.
+- Verified the already-running API recovered to HTTP 200 readiness without an API restart or image rebuild.
+
+## 8. Failure Drill 2 — Failed Migration
+
+- Used a separate disposable Compose project: `migration-failure`.
+- Injected an intentional SQL syntax error in a temporary migration file.
+- Migration runner exited non-zero with a syntax error.
+- Verified the API was not ready because the required migration had not been applied.
+- Removed the injected fault and rebuilt only the disposable API image to remove the baked-in faulty migration.
+- Reran migrations successfully.
+- Verified readiness returned HTTP 200.
+- Removed the separate failure stack and its disposable volumes.
+- The injected fault was not kept in the normal startup path.
+
+## 9. Final Verification
+
+- Re-ran `npm run test:smoke` after cleanup.
+- Result: PASS — all Exercise 5 smoke checks passed.
