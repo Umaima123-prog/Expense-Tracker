@@ -64,6 +64,7 @@ routes/           auth.js (register/login), expenses.js (expense API)
 models/           User.js, Expense.js (Mongoose schemas and validation)
 middleware/       auth (JWT check), error handler, helpers
 public/           Frontend (HTML, CSS, JS)
+scripts/          One-off maintenance scripts (amount -> cents migration)
 test/             Automated tests
 ```
 
@@ -74,11 +75,25 @@ test/             Automated tests
 | POST | `/api/auth/register` | no | Create an account (`email`, `password`) |
 | POST | `/api/auth/login` | no | Log in, returns a JWT `token` |
 | GET | `/api/expenses` | yes | List my expenses (newest first) |
-| GET | `/api/expenses/summary?month=YYYY-MM` | yes | Totals per category for one month |
+| GET | `/api/expenses/summary?month=YYYY-MM` | yes | Totals per category for one month (`totalCents`, `categories[].totalCents`) |
 | GET | `/api/expenses/:id` | yes | Get one of my expenses |
-| POST | `/api/expenses` | yes | Create an expense (`title`, `amount`, `category`, `date`) |
+| POST | `/api/expenses` | yes | Create an expense (`title`, `amountCents`, `category`, `date`) |
 | PUT | `/api/expenses/:id` | yes | Update one of my expenses |
 | DELETE | `/api/expenses/:id` | yes | Delete one of my expenses |
 
 Protected routes need the header `Authorization: Bearer <token>`.
 Allowed categories: `Food`, `Transport`, `Bills`, `Other`.
+
+### Amounts are whole cents
+
+Amounts are stored and sent as integers in minor units: `"amountCents": 1250` means 12.50.
+Integers add up exactly, so totals never show floating point noise. The frontend converts what
+the user types (`12.50`) to cents and back using string and integer operations only.
+The old decimal `amount` field is rejected with a 400 that names `amountCents`.
+
+**Existing data:** expenses saved before this change have a decimal `amount`. Convert them once:
+
+```bash
+node scripts/migrate-amounts-to-cents.js          # dry run: shows what would change
+node scripts/migrate-amounts-to-cents.js --apply  # converts amount -> amountCents
+```
