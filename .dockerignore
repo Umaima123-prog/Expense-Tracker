@@ -1,0 +1,16 @@
+.git
+.gitignore
+node_modules
+npm-debug.log*
+.env
+.env.*
+*.pem
+*.key
+.npmrc
+test
+review
+coverage
+Dockerfile
+.dockerignore
+.vscode
+.idea
