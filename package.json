@@ -4,9 +4,11 @@
   "description": "",
   "main": "server.js",
   "scripts": {
+    
     "start": "node server.js",
     "test": "node --require ./test/setup.js --test \"test/**/*.test.js\"",
-    "test:db": "docker compose --profile test up -d --wait db_test"
+    "test:db": "docker compose --profile smoke up -d --wait db_test && docker compose --profile smoke run --rm --no-deps api_smoke node db/migrate.js",
+    "test:smoke": "docker compose --profile smoke up -d --build --wait db_test && docker compose --profile smoke run --rm --no-deps api_smoke node db/migrate.js && docker compose --profile smoke up -d --build --wait api_smoke && node scripts/smoke-test.js"
   },
   "keywords": [],
   "author": "",

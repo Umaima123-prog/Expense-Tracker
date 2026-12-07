@@ -1,3 +1,4 @@
+
 name: expense-tracker
 
 services:
@@ -23,8 +24,8 @@ services:
     build: .
     restart: unless-stopped
     depends_on:
-     migrate:
-      condition: service_completed_successfully
+      migrate:
+        condition: service_completed_successfully
     environment:
       HOST: 0.0.0.0
       PORT: "3000"
@@ -38,7 +39,6 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
 
-  
   migrate:
     build: .
     depends_on:
@@ -53,22 +53,16 @@ services:
     command: ["node", "db/migrate.js"]
     restart: "no"
 
-
-  # Throwaway database for `npm test` only. Start with:
-  #   docker compose --profile test up -d --wait db_test
-  # Data lives in memory (tmpfs), is never the real database, and listens
-  # on localhost only. The schema is created from db/migrations on first start.
+  # Throwaway database for npm test and smoke test
   db_test:
     image: postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
-    profiles: ["test"]
+    profiles: ["test", "smoke"]
     environment:
       POSTGRES_DB: expenses_test
       POSTGRES_USER: test
       POSTGRES_PASSWORD: test
     tmpfs:
       - /var/lib/postgresql/data
-    volumes:
-      - ./db/migrations:/docker-entrypoint-initdb.d:ro
     ports:
       - "127.0.0.1:55432:5432"
     healthcheck:
@@ -76,6 +70,26 @@ services:
       interval: 2s
       timeout: 3s
       retries: 20
+
+  api_smoke:
+    build: .
+    profiles: ["smoke"]
+    depends_on:
+      db_test:
+        condition: service_healthy
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3000"
+      DB_HOST: db_test
+      DB_PORT: "5432"
+      DB_NAME: expenses_test
+      DB_USER: test
+      DB_PASSWORD: test
+      JWT_SECRET: smoke-test-only-secret
+      JWT_EXPIRES_IN: 1d
+    ports:
+      - "127.0.0.1:3001:3000"
+    restart: "no"
 
 volumes:
   pgdata:
