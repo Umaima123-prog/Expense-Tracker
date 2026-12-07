@@ -299,13 +299,89 @@ The evidence includes:
 - Protected expense routes require JWT authentication.
 - Database access is restricted to the Docker network.
 
-## AI Assistance
+## AI Use Disclosure
 
-AI tools were used for guidance, troubleshooting, implementation assistance, and documentation during development. All implementation and testing results should be verified by the project developer.
+### Exercises 1–4
+The implementation was completed independently. AI assistance was used only for limited conceptual clarification and understanding.
 
----
+### Exercises 5–7
+AI tools were used for guidance with Docker configuration, troubleshooting, smoke testing, failure-recovery drills, backup and restore procedures, and documentation.
+
+All AI-assisted work was independently executed and verified by running the commands, checking application responses, comparing database records and monthly totals, and reviewing test results.
+
+The developer remains responsible for the implementation and verification of the submitted work.
 
 **Project:** Expense Tracker  
 **Backend:** Node.js and Express  
 **Database:** PostgreSQL  
 **Containerization:** Docker Compose  
+
+## Exercise 5–7: Operational Verification
+
+### Repeatable Smoke Test
+
+Run the automated smoke test:
+
+```bash
+npm run test:smoke
+```
+
+Expected result:
+
+- Database becomes ready.
+- Migrations are applied.
+- Two synthetic users are created.
+- Expense ownership isolation is verified.
+- Monthly summaries return expected totals.
+- All smoke checks pass.
+
+### Database Outage and Recovery Drill
+
+The database outage drill was performed against the disposable smoke database.
+
+Expected results:
+
+- `/livez` remains available during database outage.
+- `/readyz` returns HTTP 503 while the database or required schema is unavailable.
+- Database-backed requests fail cleanly.
+- After database recovery and migration reapplication, readiness returns HTTP 200 without rebuilding or restarting the API.
+
+### Failed Migration Drill
+
+An intentional SQL failure was introduced only in a separate disposable migration-failure project.
+
+Expected results:
+
+- Migration runner reports the SQL failure.
+- The required migration remains unapplied.
+- Readiness does not become successful until the fault is fixed and migrations are applied.
+- Normal startup configuration does not contain the intentional failure.
+
+### Backup and Restore Verification
+
+A PostgreSQL custom-format backup was created using `pg_dump -Fc` and restored using `pg_restore` into a separate Docker Compose project.
+
+Verification results:
+
+- Original users: 2; restored users: 2.
+- Original expenses: 1; restored expenses: 1.
+- Sample expense ID 1 was present after restore.
+- Original December 2026 API total: 1500 cents.
+- Restored December 2026 API total: 1500 cents.
+- Restore duration: approximately 0.928 seconds.
+
+Backup files and restore credentials are local-only and must not be committed.
+
+### Disposable Environment Cleanup Warning
+
+**WARNING — DATA DELETION:** The following command deletes the disposable restore project's containers and volume, including its restored database data. Never run it against the original application project.
+
+```bash
+docker compose -p expense-restore -f compose.restore.yaml --env-file restore.env down -v
+```
+
+### Known Limitations
+
+- The restore verification uses a local disposable PostgreSQL environment.
+- Backup and restore are manual operations; automated scheduled backups are not configured.
+- The smoke test uses synthetic users and disposable test data.
