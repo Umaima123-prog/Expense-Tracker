@@ -1,0 +1,40 @@
+
+services:
+  restore_db:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: expenses_restore
+      POSTGRES_USER: pgadmin
+      POSTGRES_PASSWORD: ${RESTORE_POSTGRES_PASSWORD}
+      MIGRATOR_PASSWORD: ${RESTORE_MIGRATOR_PASSWORD}
+      APP_PASSWORD: ${RESTORE_APP_PASSWORD}
+    ports:
+      - "127.0.0.1:55433:5432"
+    volumes:
+      - restore_pgdata:/var/lib/postgresql/data
+      - ./db/init/01-roles.sh:/docker-entrypoint-initdb.d/01-roles.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pgadmin -d expenses_restore"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  restore_api:
+    build: .
+    environment:
+      HOST: 0.0.0.0
+      DB_HOST: restore_db
+      DB_PORT: 5432
+      DB_NAME: expenses_restore
+      DB_USER: app_user
+      DB_PASSWORD: ${RESTORE_APP_PASSWORD}
+      PORT: 3000
+      JWT_SECRET: ${RESTORE_JWT_SECRET}
+    ports:
+      - "127.0.0.1:3002:3000"
+    depends_on:
+      restore_db:
+        condition: service_healthy
+
+volumes:
+  restore_pgdata:

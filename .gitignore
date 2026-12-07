@@ -1,2 +1,4 @@
 node_modules
 .env
+restore.env
+*.dump

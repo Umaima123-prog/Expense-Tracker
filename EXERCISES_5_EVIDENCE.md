@@ -76,3 +76,37 @@ Record the actual terminal output from the successful run of `npm run test:smoke
 
 - Re-ran `npm run test:smoke` after cleanup.
 - Result: PASS — all Exercise 5 smoke checks passed.
+
+## 10. Clean Environment Backup and Restore
+
+**Backup details**
+- Backup file: `expenses_snapshot.dump`
+- Format: PostgreSQL custom format (`pg_dump -Fc`)
+- Snapshot timestamp: 2026-12-07 18:38:33 (local time)
+- PostgreSQL version: 17.12
+- Restore duration: 0.928 seconds
+
+**Schema and roles**
+- Applied migrations: `001_init.sql`, `002_add_expense_note.sql`
+- Required roles: `pgadmin`, `migrator`, `app_user`
+- Restore target: Separate Docker Compose project `expense-restore`
+- Target database: `expenses_restore`
+- Separate persistent volume: `restore_pgdata`
+
+**Restore verification**
+- Original users: 2 | Restored users: 2
+- Original expenses: 1 | Restored expenses: 1
+- Sample expense ID 1: Docker Persistence Test
+- Amount: 1500 cents
+- Original API December 2026 total: 1500 cents
+- Restored API December 2026 total: 1500 cents
+- Category: Food
+- Restored API readiness: HTTP 200
+
+**Data-loss assessment**
+- No post-snapshot changes were made to the source database during this restore verification.
+- Post-snapshot source changes lost: 0.
+
+**Security**
+- Backup dump and restore credentials are excluded from Git using `.gitignore`.
+- Source database was not overwritten.
