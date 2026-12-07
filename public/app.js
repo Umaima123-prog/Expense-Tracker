@@ -32,12 +32,33 @@ const emptyEl = document.getElementById('empty');
 let expenses = []; // the list we got from the server
 let editingId = null; // null = adding a new expense, otherwise the id we are editing
 let pendingRequests = 0; // how many requests are running right now
+// Counts summary requests. Only the newest one may update the page, so a slow
+// answer for an older month can never overwrite the month the user picked last.
+let latestSummaryRequest = 0;
 
 // ---------- Small helpers ----------
 
-// Format a number as money, e.g. 12.5 -> "12.50"
-function formatMoney(value) {
-  return Number(value).toFixed(2);
+// Amounts travel as whole cents (integers). These two helpers convert
+// to and from what people type and read, using only integer and string
+// operations, so there is no floating point rounding anywhere.
+
+// Format cents as money, e.g. 1250 -> "12.50", 5 -> "0.05"
+function formatMoney(cents) {
+  // Missing or broken value (e.g. an old record that was never converted):
+  // show a dash instead of "NaN".
+  if (!Number.isSafeInteger(cents)) return '—';
+  const whole = (cents - (cents % 100)) / 100; // exact integer division
+  const rest = String(cents % 100).padStart(2, '0');
+  return `${whole}.${rest}`;
+}
+
+// Parse what the user typed into cents, e.g. "12.5" -> 1250, "3" -> 300.
+// Returns null if it isn't a plain amount with at most 2 decimals.
+function parseMoneyToCents(text) {
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(text.trim());
+  if (!match) return null;
+  const cents = Number(match[1]) * 100 + Number((match[2] || '').padEnd(2, '0'));
+  return Number.isSafeInteger(cents) ? cents : null;
 }
 
 // Turn a date from the API ("2026-11-05T00:00:00.000Z") into "2026-11-05".
@@ -151,7 +172,7 @@ function renderExpenses() {
     const tr = document.createElement('tr');
 
     // Create each cell with textContent (safe against HTML in titles)
-    [expense.title, formatMoney(expense.amount), expense.category, toDateInputValue(expense.date)].forEach(
+    [expense.title, formatMoney(expense.amountCents), expense.category, toDateInputValue(expense.date)].forEach(
       (text) => {
         const td = document.createElement('td');
         td.textContent = text;
@@ -180,11 +201,26 @@ function renderExpenses() {
 }
 
 // ---------- Load and show the monthly summary ----------
-async function loadSummary() {
-  try {
-    const summary = await apiRequest(`${API_URL}/summary?month=${encodeURIComponent(monthInput.value)}`);
 
-    summaryTotalEl.textContent = formatMoney(summary.total);
+// Show placeholders so the previous month's totals are never on screen
+// next to the newly picked month while its numbers are loading.
+function clearSummary() {
+  summaryTotalEl.textContent = '…';
+  summaryCategoriesEl.innerHTML = '';
+}
+
+async function loadSummary() {
+  const requestNumber = ++latestSummaryRequest;
+  const month = monthInput.value;
+
+  try {
+    const summary = await apiRequest(`${API_URL}/summary?month=${encodeURIComponent(month)}`);
+
+    // A newer request was started while this one was on its way
+    // (e.g. the user switched months quickly): its answer is out of date.
+    if (requestNumber !== latestSummaryRequest) return;
+
+    summaryTotalEl.textContent = formatMoney(summary.totalCents);
     summaryCategoriesEl.innerHTML = '';
 
     if (summary.categories.length === 0) {
@@ -195,10 +231,12 @@ async function loadSummary() {
 
     summary.categories.forEach((c) => {
       const li = document.createElement('li');
-      li.textContent = `${c.category}: ${formatMoney(c.total)}`;
+      li.textContent = `${c.category}: ${formatMoney(c.totalCents)}`;
       summaryCategoriesEl.appendChild(li);
     });
   } catch (err) {
+    if (requestNumber !== latestSummaryRequest) return; // error for a month nobody is looking at
+    clearSummary();
     showError('Could not load summary: ' + err.message);
   }
 }
@@ -224,7 +262,7 @@ function resetForm() {
 function startEdit(expense) {
   editingId = expense._id;
   titleInput.value = expense.title;
-  amountInput.value = expense.amount;
+  amountInput.value = formatMoney(expense.amountCents);
   categoryInput.value = expense.category;
   dateInput.value = toDateInputValue(expense.date);
 
@@ -244,7 +282,14 @@ form.addEventListener('submit', async (event) => {
   // so the API's validation can tell us what's missing.
   const data = {};
   if (titleInput.value.trim()) data.title = titleInput.value;
-  if (amountInput.value !== '') data.amount = Number(amountInput.value);
+  if (amountInput.value !== '') {
+    const cents = parseMoneyToCents(amountInput.value);
+    if (cents === null) {
+      showFormErrors(['Amount must be a number with at most 2 decimals, e.g. 12.50']);
+      return;
+    }
+    data.amountCents = cents;
+  }
   if (categoryInput.value) data.category = categoryInput.value;
   if (dateInput.value) data.date = dateInput.value;
 
@@ -289,6 +334,7 @@ async function deleteExpense(expense) {
 // ---------- Month picker ----------
 monthInput.addEventListener('change', () => {
   clearError();
+  clearSummary();
   loadSummary();
 });
 

@@ -45,6 +45,14 @@ function errorHandler(err, req, res, next) {
     return res.status(409).json({ error: 'This record already exists' });
   }
 
+    // PostgreSQL "unique_violation": e.g. two users with the same email
+  if (err.code === '23505') {
+    if (err.constraint === 'users_email_key') {
+      return res.status(409).json({ error: 'Email already registered' });
+    }
+    return res.status(409).json({ error: 'This record already exists' });
+  }
+
   // The JWT has expired (checked before JsonWebTokenError, because
   // TokenExpiredError is a special kind of JsonWebTokenError)
   if (err.name === 'TokenExpiredError') {

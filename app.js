@@ -3,7 +3,7 @@
 // It does NOT connect to MongoDB and does NOT call listen():
 //   - server.js connects to the real database and starts listening on a port
 //   - the tests import this app and send requests to it with Supertest
-
+const pool = require('./database');
 const path = require('path');
 const express = require('express');
 
@@ -13,6 +13,29 @@ const requireAuth = require('./middleware/auth');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
+
+app.get('/livez', (req, res) => {
+  res.status(200).json({ status: 'alive' });
+});
+
+app.get('/readyz', async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT version
+      FROM schema_migrations
+      WHERE version = '002_add_expense_note.sql'
+    `);
+
+    if (result.rowCount === 0) {
+      return res.status(503).json({ status: 'not ready' });
+    }
+
+    res.status(200).json({ status: 'ready' });
+  } catch (error) {
+    res.status(503).json({ status: 'not ready' });
+  }
+});
+
 
 // ---------- Middleware ----------
 

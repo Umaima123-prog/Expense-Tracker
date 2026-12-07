@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test \"test/**/*.test.js\""
+    "test": "node --require ./test/setup.js --test \"test/**/*.test.js\"",
+    "test:db": "docker compose --profile test up -d --wait db_test"
   },
   "keywords": [],
   "author": "",
@@ -16,7 +17,7 @@
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.13.1"
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "supertest": "^7.3.2"

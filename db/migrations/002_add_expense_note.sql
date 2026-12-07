@@ -1,0 +1,3 @@
+
+ALTER TABLE expenses
+ADD COLUMN IF NOT EXISTS note text;

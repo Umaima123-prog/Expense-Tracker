@@ -1,39 +1,39 @@
 require('dotenv').config({ quiet: true });
 
-const mongoose = require('mongoose');
-
-// The Express app itself (middleware, routes, error handler) lives in app.js
 const app = require('./app');
+const pool = require('./database');
 
-const PORT = 3000;
-
-// ---------- Start ----------
+const PORT = Number(process.env.PORT) || 3000;
+// Safe default for local runs. Compose sets HOST=0.0.0.0 inside the container.
+const HOST = process.env.HOST || '127.0.0.1';
 
 async function start() {
-  if (!process.env.MONGO_URI) {
-    console.error('MONGO_URI is missing. Add it to your .env file.');
-    process.exit(1);
-  }
-
-  // Without a secret we cannot sign or check tokens, so don't start at all.
-  // (We only check that it exists; we never print its value.)
   if (!process.env.JWT_SECRET) {
-    console.error('JWT_SECRET is missing. Add it to your .env file.');
+    console.error('JWT_SECRET is missing.');
     process.exit(1);
   }
 
   try {
-    // 1) Connect to the database first...
-    await mongoose.connect(process.env.MONGO_URI);
-    console.log('MongoDB connected');
+    await pool.query('SELECT 1');
+    console.log('PostgreSQL connected');
 
-    // 2) ...and only then start accepting requests.
-    app.listen(PORT, () => {
-      console.log(`Server running on http://localhost:${PORT}`);
+    const server = app.listen(PORT, HOST, () => {
+      console.log(`Server listening on ${HOST}:${PORT}`);
     });
+
+    // Node as PID 1 in a container has no default SIGTERM handling,
+    // so stop cleanly ourselves (otherwise "docker stop" waits 10 seconds).
+    const shutdown = () => {
+      server.close(() => {
+        pool.end().finally(() => process.exit(0));
+      });
+      setTimeout(() => process.exit(0), 8000).unref();
+    };
+    process.on('SIGTERM', shutdown);
+    process.on('SIGINT', shutdown);
   } catch (err) {
-    // Only print the error message, never the connection string itself.
-    console.error('Could not connect to MongoDB:', err.message);
+    // Message only, never connection details.
+    console.error('Could not connect to PostgreSQL:', err.message);
     process.exit(1);
   }
 }

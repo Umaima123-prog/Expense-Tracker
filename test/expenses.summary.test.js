@@ -33,18 +33,18 @@ describe('GET /api/expenses/summary', () => {
     bob = await createUserAndLogin('summary-bob');
 
     // Alice, March 2025 (these SHOULD be counted)
-    await addExpense(alice.token, { title: 'Groceries', amount: 10.5, category: 'Food', date: '2025-03-01' });
-    await addExpense(alice.token, { title: 'Coffee', amount: 4.25, category: 'Food', date: '2025-03-15' });
-    await addExpense(alice.token, { title: 'Bus pass', amount: 20, category: 'Transport', date: '2025-03-20' });
-    await addExpense(alice.token, { title: 'Electricity', amount: 100, category: 'Bills', date: '2025-03-31' });
+    await addExpense(alice.token, { title: 'Groceries', amountCents: 1050, category: 'Food', date: '2025-03-01' });
+    await addExpense(alice.token, { title: 'Coffee', amountCents: 425, category: 'Food', date: '2025-03-15' });
+    await addExpense(alice.token, { title: 'Bus pass', amountCents: 2000, category: 'Transport', date: '2025-03-20' });
+    await addExpense(alice.token, { title: 'Electricity', amountCents: 10000, category: 'Bills', date: '2025-03-31' });
 
     // Alice, just outside March (must NOT be counted)
-    await addExpense(alice.token, { title: 'Feb dinner', amount: 50, category: 'Food', date: '2025-02-28' });
-    await addExpense(alice.token, { title: 'April train', amount: 30, category: 'Transport', date: '2025-04-01' });
+    await addExpense(alice.token, { title: 'Feb dinner', amountCents: 5000, category: 'Food', date: '2025-02-28' });
+    await addExpense(alice.token, { title: 'April train', amountCents: 3000, category: 'Transport', date: '2025-04-01' });
 
     // Bob, March 2025 (must NOT appear in Alice's summary)
-    await addExpense(bob.token, { title: 'Bob food', amount: 999, category: 'Food', date: '2025-03-10' });
-    await addExpense(bob.token, { title: 'Bob other', amount: 1, category: 'Other', date: '2025-03-11' });
+    await addExpense(bob.token, { title: 'Bob food', amountCents: 99900, category: 'Food', date: '2025-03-10' });
+    await addExpense(bob.token, { title: 'Bob other', amountCents: 100, category: 'Other', date: '2025-03-11' });
   });
 
   after(async () => {
@@ -57,12 +57,12 @@ describe('GET /api/expenses/summary', () => {
     assert.equal(res.status, 200);
     assert.deepEqual(res.body, {
       month: '2025-03',
-      total: 134.75,
+      totalCents: 13475,
       // sorted alphabetically by category
       categories: [
-        { category: 'Bills', total: 100 },
-        { category: 'Food', total: 14.75 },
-        { category: 'Transport', total: 20 },
+        { category: 'Bills', totalCents: 10000 },
+        { category: 'Food', totalCents: 1475 },
+        { category: 'Transport', totalCents: 2000 },
       ],
     });
   });
@@ -71,7 +71,7 @@ describe('GET /api/expenses/summary', () => {
     const res = await getSummary(alice.token, '2025-07');
 
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body, { month: '2025-07', total: 0, categories: [] });
+    assert.deepEqual(res.body, { month: '2025-07', totalCents: 0, categories: [] });
   });
 
   it('returns 400 for an invalid month format', async () => {
@@ -85,7 +85,7 @@ describe('GET /api/expenses/summary', () => {
   it("does not count another user's expenses", async () => {
     // Alice's summary contains nothing of Bob's (no 999, no "Other" category)
     const aliceRes = await getSummary(alice.token, '2025-03');
-    assert.equal(aliceRes.body.total, 134.75);
+    assert.equal(aliceRes.body.totalCents, 13475);
     assert.ok(!aliceRes.body.categories.some((c) => c.category === 'Other'));
 
     // And the other way round: Bob only sees his own expenses
@@ -93,10 +93,10 @@ describe('GET /api/expenses/summary', () => {
     assert.equal(bobRes.status, 200);
     assert.deepEqual(bobRes.body, {
       month: '2025-03',
-      total: 1000,
+      totalCents: 100000,
       categories: [
-        { category: 'Food', total: 999 },
-        { category: 'Other', total: 1 },
+        { category: 'Food', totalCents: 99900 },
+        { category: 'Other', totalCents: 100 },
       ],
     });
   });
